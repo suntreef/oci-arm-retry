@@ -78,7 +78,7 @@ try:
 except oci.exceptions.ServiceError as e:
     msg = (e.message or "") + (e.code or "")
     if "capacity" in msg.lower() or e.status == 429:
-        print(f"容量不足或限流,下次重试:{e.code} {e.message}")
-        sys.exit(0)
+        print(f"容量不足或限流,下次重试:{e.code} {e.message}", flush=True)
+        sys.exit(2)
     print(f"创建失败(非容量问题):{e.status} {e.code} {e.message}")
     sys.exit(1)
