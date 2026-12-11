@@ -1,7 +1,7 @@
 name: 甲骨文 ARM 抢容量
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,17 +11,29 @@ concurrency:
 jobs:
   retry:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 58
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install oci
-      - run: python retry.py
+      - name: 每 60 秒重试,抢到即停
         env:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
           OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+        run: |
+          end=$((SECONDS + 3300))
+          while [ $SECONDS -lt $end ]; do
+            set +e
+            python retry.py
+            code=$?
+            set -e
+            if [ $code -eq 0 ]; then echo "已抢到或已有实例,停止"; exit 0; fi
+            if [ $code -ne 2 ]; then echo "非容量错误,停止"; exit 1; fi
+            sleep 60
+          done
+          echo "本轮 55 分钟未抢到,下一小时继续"
